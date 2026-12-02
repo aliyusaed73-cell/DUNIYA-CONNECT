@@ -232,23 +232,123 @@ class _AuthPageState extends State<AuthPage> {
   }
 }
 
-class MainShell extends StatefulWidget {
-  const MainShell({super.key});
-  @override
-  State<MainShell> createState() => _MainShellState();
-}
 
 class _MainShellState extends State<MainShell> {
   int index = 0;
-  final labels = const ['Home', 'Videos', 'Messages', 'Groups', 'Profile'];
-  final icons = const [Icons.home_rounded, Icons.play_circle_fill_rounded, Icons.chat_bubble_rounded, Icons.groups_rounded, Icons.person_rounded];
-  final pages = const [FeedPage(), VideosPage(), MessagesPage(), GroupsPage(), ProfilePage()];
+
+  final labels = const [
+    'Home',
+    'Videos',
+    'Messages',
+    'Groups',
+    'Wallet',
+    'Market',
+    'Services',
+    'Profile',
+  ];
+
+  final icons = const [
+    Icons.home_rounded,
+    Icons.play_circle_fill_rounded,
+    Icons.chat_bubble_rounded,
+    Icons.groups_rounded,
+    Icons.account_balance_wallet_rounded,
+    Icons.storefront_rounded,
+    Icons.apps_rounded,
+    Icons.person_rounded,
+  ];
+
+  final pages = const [
+    FeedPage(),
+    VideosPage(),
+    MessagesPage(),
+    GroupsPage(),
+    WalletPage(),
+    MarketPage(),
+    ServicesPage(),
+    ProfilePage(),
+  ];
+
   @override
   Widget build(BuildContext context) {
-    final wide = MediaQuery.sizeOf(context).width >= 760;
+    final wide = MediaQuery.of(context).size.width >= 760;
+
     return Scaffold(
-      appBar: AppBar(backgroundColor: navy, foregroundColor: Colors.white, title: const Row(children: [
-        Icon(Icons.public, color: green, size: 30), SizedBox(width: 9),
+      appBar: AppBar(
+        title: const Row(children: [
+          Icon(Icons.public, color: green, size: 30),
+          SizedBox(width: 9),
+          Text('DUNIYA ',
+              style: TextStyle(fontWeight: FontWeight.w900)),
+          Text('CONNECT',
+              style: TextStyle(
+                  color: green, fontWeight: FontWeight.w900)),
+        ]),
+        actions: [
+          IconButton(
+              onPressed: () {},
+              icon: const Icon(Icons.search)),
+          IconButton(
+              tooltip: 'Fita',
+              onPressed: () async {
+                await FirebaseAuth.instance.signOut();
+              },
+              icon: const Icon(Icons.logout)),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: Row(children: [
+        if (wide)
+          NavigationRail(
+            selectedIndex: index,
+            onDestinationSelected: (v) => setState(() => index = v),
+            labelType: NavigationRailLabelType.all,
+            destinations: List.generate(
+              labels.length,
+              (i) => NavigationRailDestination(
+                icon: Icon(icons[i]),
+                label: Text(labels[i]),
+              ),
+            ),
+          ),
+        Expanded(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 850),
+              child: pages[index],
+            ),
+          ),
+        ),
+      ]),
+      bottomNavigationBar: wide
+          ? null
+          : NavigationBar(
+              selectedIndex: index,
+              onDestinationSelected: (v) =>
+                  setState(() => index = v),
+              destinations: List.generate(
+                labels.length,
+                (i) => NavigationDestination(
+                  icon: Icon(icons[i]),
+                  label: labels[i],
+                ),
+              ),
+            ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text('Create post: backend coming soon')),
+        ),
+        icon: const Icon(Icons.add),
+        label: const Text('Create'),
+      ),
+    );
+  }
+}
+
+
+  @override
+        class FeedPage extends StatelessWidget {, SizedBox(width: 9),
         Text('DUNIYA ', style: TextStyle(fontWeight: FontWeight.w900)),
         Text('CONNECT', style: TextStyle(color: green, fontWeight: FontWeight.w900)),
       ]), actions: [IconButton(onPressed: () {}, icon: const Icon(Icons.search)), IconButton(tooltip: 'Fita', onPressed: () async { await FirebaseAuth.instance.signOut(); }, icon: const Icon(Icons.logout)), const SizedBox(width: 8)]),
