@@ -1,3 +1,5 @@
+
+
 name: Build DUNIYA CONNECT APK
 
 on:
@@ -18,11 +20,14 @@ jobs:
         with:
           channel: stable
 
-      - name: Create Android project
+      - name: Prepare Flutter project
         run: |
           flutter create --platforms=android --project-name duniya_connect .
           mkdir -p lib
           cp main.dart lib/main.dart
+          if [ -f firebase_options.dart ]; then
+            cp firebase_options.dart lib/firebase_options.dart
+          fi
 
       - name: Install dependencies
         run: flutter pub get
