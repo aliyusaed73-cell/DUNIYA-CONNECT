@@ -1,17 +1,25 @@
+
 name: duniya_connect
-description: DUNIYA CONNECT cross-platform social app prototype.
+description: DUNIYA CONNECT 6 IN 1 - Global Social and Services Platform.
 publish_to: "none"
-version: 0.2.0+2
+version: 1.0.0+1
+
 environment:
   sdk: ">=3.3.0 <4.0.0"
+
 dependencies:
   flutter:
     sdk: flutter
+
   firebase_core: ^3.15.2
   firebase_auth: ^5.7.0
+  cloud_firestore: ^5.6.12
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+
 flutter:
   uses-material-design: true
+
