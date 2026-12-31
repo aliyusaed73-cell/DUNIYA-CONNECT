@@ -1,5 +1,4 @@
 
-
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -13,20 +12,18 @@ Future<void> main() async {
   runApp(const DuniyaConnectApp());
 }
 
-// APP COLORS
 const navy = Color(0xFF09264B);
 const blue = Color(0xFF1677F2);
 const green = Color(0xFF20C878);
 const pale = Color(0xFFF3F7FC);
 
-// MAIN APP
 class DuniyaConnectApp extends StatelessWidget {
   const DuniyaConnectApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'DUNIYA CONNECT',
+      title: 'DUNIYA CONNECT 6 IN 1',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
@@ -42,7 +39,6 @@ class DuniyaConnectApp extends StatelessWidget {
   }
 }
 
-// CHECK LOGIN STATUS
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
 
@@ -56,18 +52,14 @@ class AuthGate extends StatelessWidget {
             body: Center(child: CircularProgressIndicator()),
           );
         }
-
-        if (snapshot.hasData) {
-          return const MainShell();
-        }
-
+        if (snapshot.hasData) return const MainShell();
         return const AuthPage();
       },
     );
   }
 }
 
-// LOGIN AND REGISTER
+// LOGIN, REGISTER AND FORGOT PASSWORD
 class AuthPage extends StatefulWidget {
   const AuthPage({super.key});
 
@@ -93,6 +85,12 @@ class _AuthPageState extends State<AuthPage> {
     super.dispose();
   }
 
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
   Future<void> _submit() async {
     if (_busy || !_formKey.currentState!.validate()) return;
 
@@ -109,18 +107,15 @@ class _AuthPageState extends State<AuthPage> {
           password: _password.text,
         );
 
-        await credential.user?.updateDisplayName(_name.text.trim());
+        await credential.user?.updateDisplayName(
+          _name.text.trim(),
+        );
         await credential.user?.sendEmailVerification();
 
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'An ƙirƙiri account. Duba imel ɗinka don tabbatarwa.',
-              ),
-            ),
-          );
-        }
+        if (!mounted) return;
+        _showMessage(
+          'An ƙirƙiri account. Duba imel ɗinka don tabbatarwa.',
+        );
       } else {
         await auth.signInWithEmailAndPassword(
           email: email,
@@ -134,8 +129,11 @@ class _AuthPageState extends State<AuthPage> {
         'email-already-in-use' =>
           'An riga an yi rajista da wannan imel.',
         'invalid-email' => 'Imel ɗin bai dace ba.',
-        'weak-password' => 'Ka zaɓi kalmar sirri mai ƙarfi.',
-        'user-not-found' || 'wrong-password' || 'invalid-credential' =>
+        'weak-password' =>
+          'Ka zaɓi kalmar sirri mai ƙarfi.',
+        'user-not-found' ||
+        'wrong-password' ||
+        'invalid-credential' =>
           'Imel ko kalmar sirri ba daidai ba ce.',
         'network-request-failed' =>
           'Matsalar intanet. Ka sake gwadawa.',
@@ -146,16 +144,49 @@ class _AuthPageState extends State<AuthPage> {
         _ => e.message ?? 'An samu kuskure.',
       };
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
-      );
-    } catch (e) {
+      _showMessage(message);
+    } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Ba a iya kammala aikin ba.'),
-          ),
-        );
+        _showMessage('Ba a iya kammala aikin ba.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  // FORGOT PASSWORD
+  Future<void> _resetPassword() async {
+    final email = _email.text.trim();
+
+    if (!RegExp(
+      r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+    ).hasMatch(email)) {
+      _showMessage('Da farko shigar da imel ɗinka daidai.');
+      return;
+    }
+
+    if (_busy) return;
+    setState(() => _busy = true);
+
+    try {
+      await FirebaseAuth.instance.sendPasswordResetEmail(
+        email: email,
+      );
+
+      if (!mounted) return;
+
+      _showMessage(
+        'An aika saƙon sauya kalmar sirri. '
+        'Duba Gmail ɗinka, har da Spam.',
+      );
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      _showMessage(
+        e.message ?? 'An samu matsala. Ka sake gwadawa.',
+      );
+    } catch (_) {
+      if (mounted) {
+        _showMessage('Ba a iya aika saƙon ba. Ka sake gwadawa.');
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -216,28 +247,32 @@ class _AuthPageState extends State<AuthPage> {
                               prefixIcon: Icon(Icons.person),
                               border: OutlineInputBorder(),
                             ),
-                            validator: (v) =>
-                                _isRegister &&
-                                        (v == null || v.trim().isEmpty)
-                                    ? 'Shigar da sunanka.'
-                                    : null,
+                            validator: (value) {
+                              if (_isRegister &&
+                                  (value == null ||
+                                      value.trim().isEmpty)) {
+                                return 'Shigar da sunanka.';
+                              }
+                              return null;
+                            },
                           ),
                           const SizedBox(height: 14),
                         ],
 
                         TextFormField(
                           controller: _email,
-                          keyboardType: TextInputType.emailAddress,
+                          keyboardType:
+                              TextInputType.emailAddress,
                           decoration: const InputDecoration(
                             labelText: 'Imel',
                             prefixIcon: Icon(Icons.email),
                             border: OutlineInputBorder(),
                           ),
-                          validator: (v) {
-                            final value = v?.trim() ?? '';
+                          validator: (value) {
+                            final email = value?.trim() ?? '';
                             if (!RegExp(
                               r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
-                            ).hasMatch(value)) {
+                            ).hasMatch(email)) {
                               return 'Shigar da imel mai kyau.';
                             }
                             return null;
@@ -250,14 +285,14 @@ class _AuthPageState extends State<AuthPage> {
                           obscureText: _hidePassword,
                           decoration: InputDecoration(
                             labelText: 'Kalmar sirri',
-                            prefixIcon: const Icon(Icons.lock),
+                            prefixIcon:
+                                const Icon(Icons.lock),
                             border: const OutlineInputBorder(),
                             suffixIcon: IconButton(
-                              onPressed: () {
-                                setState(() {
-                                  _hidePassword = !_hidePassword;
-                                });
-                              },
+                              onPressed: () => setState(
+                                () => _hidePassword =
+                                    !_hidePassword,
+                              ),
                               icon: Icon(
                                 _hidePassword
                                     ? Icons.visibility
@@ -265,15 +300,30 @@ class _AuthPageState extends State<AuthPage> {
                               ),
                             ),
                           ),
-                          validator: (v) {
-                            if (v == null || v.length < 6) {
+                          validator: (value) {
+                            if (value == null ||
+                                value.length < 6) {
                               return 'Aƙalla haruffa 6 ake buƙata.';
                             }
                             return null;
                           },
                         ),
-                        const SizedBox(height: 22),
 
+                        if (!_isRegister) ...[
+                          const SizedBox(height: 4),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed:
+                                  _busy ? null : _resetPassword,
+                              child: const Text(
+                                'Ka manta kalmar sirri?',
+                              ),
+                            ),
+                          ),
+                        ],
+
+                        const SizedBox(height: 12),
                         SizedBox(
                           height: 52,
                           child: FilledButton(
@@ -282,8 +332,14 @@ class _AuthPageState extends State<AuthPage> {
                               backgroundColor: blue,
                             ),
                             child: _busy
-                                ? const CircularProgressIndicator(
-                                    color: Colors.white,
+                                ? const SizedBox(
+                                    height: 22,
+                                    width: 22,
+                                    child:
+                                        CircularProgressIndicator(
+                                      color: Colors.white,
+                                      strokeWidth: 2,
+                                    ),
                                   )
                                 : Text(
                                     _isRegister
@@ -293,14 +349,16 @@ class _AuthPageState extends State<AuthPage> {
                           ),
                         ),
                         const SizedBox(height: 12),
-
                         TextButton(
-                          onPressed: () {
-                            setState(() {
-                              _isRegister = !_isRegister;
-                              _formKey.currentState?.reset();
-                            });
-                          },
+                          onPressed: _busy
+                              ? null
+                              : () {
+                                  setState(() {
+                                    _isRegister = !_isRegister;
+                                    _formKey.currentState?.reset();
+                                    _password.clear();
+                                  });
+                                },
                           child: Text(
                             _isRegister
                                 ? 'Kana da account? Shiga'
@@ -382,7 +440,13 @@ class _MainShellState extends State<MainShell> {
         ),
         actions: [
           IconButton(
-            onPressed: () {},
+            tooltip: 'Search',
+            onPressed: () =>
+                ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Bincike zai zo nan gaba.'),
+              ),
+            ),
             icon: const Icon(Icons.search),
           ),
           IconButton(
@@ -399,8 +463,8 @@ class _MainShellState extends State<MainShell> {
           if (wide)
             NavigationRail(
               selectedIndex: index,
-              onDestinationSelected: (v) {
-                setState(() => index = v);
+              onDestinationSelected: (value) {
+                setState(() => index = value);
               },
               labelType: NavigationRailLabelType.all,
               destinations: List.generate(
@@ -425,8 +489,8 @@ class _MainShellState extends State<MainShell> {
           ? null
           : NavigationBar(
               selectedIndex: index,
-              onDestinationSelected: (v) {
-                setState(() => index = v);
+              onDestinationSelected: (value) {
+                setState(() => index = value);
               },
               destinations: List.generate(
                 labels.length,
@@ -437,13 +501,12 @@ class _MainShellState extends State<MainShell> {
               ),
             ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Ƙirƙirar post za ta zo nan gaba.'),
-            ),
-          );
-        },
+        onPressed: () =>
+            ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Ƙirƙirar post za ta zo nan gaba.'),
+          ),
+        ),
         icon: const Icon(Icons.add),
         label: const Text('Create'),
       ),
@@ -459,54 +522,63 @@ class FeedPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListView(
       padding: const EdgeInsets.all(16),
-      children: [
-        Container(
-          padding: const EdgeInsets.all(22),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
-            gradient: const LinearGradient(
-              colors: [navy, blue],
-            ),
-          ),
-          child: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'HAƊIN KAI A DUNIYA 🌍',
-                style: TextStyle(
-                  color: green,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              SizedBox(height: 10),
-              Text(
-                'Duk abin da kake so, a wuri guda!',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 25,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              SizedBox(height: 8),
-              Text(
-                'Sada zumunta • Saƙonni • Bidiyo • Kasuwanci',
-                style: TextStyle(color: Colors.white70),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        const PostCard(
+      children: const [
+        _WelcomeBanner(),
+        SizedBox(height: 16),
+        PostCard(
           name: 'Aisha Musa',
           text: 'Sannu duniya! Barka da zuwa DUNIYA CONNECT 🌍',
           icon: Icons.landscape,
         ),
-        const PostCard(
+        PostCard(
           name: 'Usman Bello',
           text: 'Mu haɗu, mu koya, mu bunƙasa tare. 💚',
           icon: Icons.lightbulb,
         ),
       ],
+    );
+  }
+}
+
+class _WelcomeBanner extends StatelessWidget {
+  const _WelcomeBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        gradient: const LinearGradient(
+          colors: [navy, blue],
+        ),
+      ),
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'HAƊIN KAI A DUNIYA 🌍',
+            style: TextStyle(
+              color: green,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          SizedBox(height: 10),
+          Text(
+            'Duk abin da kake so, a wuri guda!',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 25,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'Sada zumunta • Saƙonni • Bidiyo • Kasuwanci',
+            style: TextStyle(color: Colors.white70),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -537,12 +609,17 @@ class PostCard extends StatelessWidget {
               children: [
                 const CircleAvatar(
                   backgroundColor: blue,
-                  child: Icon(Icons.person, color: Colors.white),
+                  child: Icon(
+                    Icons.person,
+                    color: Colors.white,
+                  ),
                 ),
                 const SizedBox(width: 10),
                 Text(
                   name,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ],
             ),
@@ -558,7 +635,8 @@ class PostCard extends StatelessWidget {
               ),
               child: Icon(icon, size: 50, color: blue),
             ),
-            Row(
+            Wrap(
+              spacing: 4,
               children: [
                 TextButton.icon(
                   onPressed: () {},
@@ -590,7 +668,7 @@ class VideosPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final videos = [
+    const videos = [
       'Sabon salo daga Kano ✨',
       'Learn something new every day 📚',
       'Arewa vibes 🌍',
@@ -608,9 +686,11 @@ class VideosPage extends StatelessWidget {
           Card(
             child: Container(
               height: 170,
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(colors: [navy, blue]),
-                borderRadius: BorderRadius.all(Radius.circular(14)),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [navy, blue],
+                ),
+                borderRadius: BorderRadius.circular(14),
               ),
               child: Center(
                 child: Column(
@@ -649,6 +729,13 @@ class MessagesPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const people = [
+      'Aisha Musa',
+      'Family Group',
+      'Usman Bello',
+      'Farida Sani',
+    ];
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -657,27 +744,28 @@ class MessagesPage extends StatelessWidget {
           title: 'Messages',
           subtitle: 'Saƙonni a wuri guda',
         ),
-        for (final person in [
-          'Aisha Musa',
-          'Family Group',
-          'Usman Bello',
-          'Farida Sani',
-        ])
+        for (final person in people)
           Card(
             child: ListTile(
               leading: const CircleAvatar(
                 child: Icon(Icons.person),
               ),
               title: Text(person),
-              subtitle: const Text('Barka da zuwa DUNIYA CONNECT'),
-              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Real-time chat zai zo nan gaba.'),
+              subtitle: const Text(
+                'Barka da zuwa DUNIYA CONNECT',
+              ),
+              trailing: const Icon(
+                Icons.arrow_forward_ios,
+                size: 16,
+              ),
+              onTap: () =>
+                  ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'Real-time chat zai zo nan gaba.',
                   ),
-                );
-              },
+                ),
+              ),
             ),
           ),
       ],
@@ -691,7 +779,7 @@ class GroupsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final groups = [
+    const groups = [
       'Hausa Culture',
       'Technology & Innovation',
       'Business & Marketing',
@@ -713,7 +801,9 @@ class GroupsPage extends StatelessWidget {
                 child: Icon(Icons.groups),
               ),
               title: Text(group),
-              subtitle: const Text('Al’ummar DUNIYA CONNECT'),
+              subtitle: const Text(
+                'Al’ummar DUNIYA CONNECT',
+              ),
               trailing: OutlinedButton(
                 onPressed: () {},
                 child: const Text('Join'),
@@ -733,64 +823,73 @@ class WalletPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListView(
       padding: const EdgeInsets.all(16),
-      children: [
-        const Heading(
+      children: const [
+        Heading(
           icon: Icons.account_balance_wallet,
           title: 'DUNIYA Wallet',
           subtitle: 'Wallet da ayyukan kuɗi',
         ),
-        Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: navy,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Wallet Balance',
-                style: TextStyle(color: Colors.white70),
-              ),
-              SizedBox(height: 10),
-              Text(
-                '₦0.00',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 32,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              SizedBox(height: 8),
-              Text(
-                'Demo balance - ba a haɗa biyan kuɗi ba',
-                style: TextStyle(color: Colors.white70),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        const WalletAction(
+        _WalletBalance(),
+        SizedBox(height: 16),
+        WalletAction(
           icon: Icons.send,
           title: 'Transfer Money',
         ),
-        const WalletAction(
+        WalletAction(
           icon: Icons.phone_android,
           title: 'Buy Airtime',
         ),
-        const WalletAction(
+        WalletAction(
           icon: Icons.wifi,
           title: 'Buy Data',
         ),
-        const WalletAction(
+        WalletAction(
           icon: Icons.currency_exchange,
           title: 'Currency Exchange',
         ),
-        const WalletAction(
+        WalletAction(
           icon: Icons.receipt_long,
           title: 'Transaction History',
         ),
       ],
+    );
+  }
+}
+
+class _WalletBalance extends StatelessWidget {
+  const _WalletBalance();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: navy,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Wallet Balance',
+            style: TextStyle(color: Colors.white70),
+          ),
+          SizedBox(height: 10),
+          Text(
+            '₦0.00',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 32,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'Demo balance - ba a haɗa biyan kuɗi ba',
+            style: TextStyle(color: Colors.white70),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -811,20 +910,24 @@ class WalletAction extends StatelessWidget {
       child: ListTile(
         leading: Icon(icon, color: blue),
         title: Text(title),
-        trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-        onTap: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Wannan sabis yana buƙatar haɗa backend.'),
+        trailing: const Icon(
+          Icons.arrow_forward_ios,
+          size: 16,
+        ),
+        onTap: () =>
+            ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Wannan sabis yana buƙatar haɗa backend.',
             ),
-          );
-        },
+          ),
+        ),
       ),
     );
   }
 }
 
-// MARKET PAGE - DEMO ONLY
+// MARKET PAGE
 class MarketPage extends StatelessWidget {
   const MarketPage({super.key});
 
@@ -832,28 +935,28 @@ class MarketPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListView(
       padding: const EdgeInsets.all(16),
-      children: [
-        const Heading(
+      children: const [
+        Heading(
           icon: Icons.storefront,
           title: 'DUNIYA Market',
           subtitle: 'Kasuwanci da saye da sayarwa',
         ),
-        const MarketItem(
+        MarketItem(
           icon: Icons.phone_android,
           name: 'Mobile Phones',
           description: 'Wayoyi da kayan haɗinsu',
         ),
-        const MarketItem(
+        MarketItem(
           icon: Icons.checkroom,
           name: 'Fashion',
           description: 'Tufafi da kayan sawa',
         ),
-        const MarketItem(
+        MarketItem(
           icon: Icons.computer,
           name: 'Computers',
           description: 'Kwamfutoci da kayan aiki',
         ),
-        const MarketItem(
+        MarketItem(
           icon: Icons.home,
           name: 'Home Products',
           description: 'Kayayyakin gida',
@@ -885,14 +988,17 @@ class MarketItem extends StatelessWidget {
         ),
         title: Text(name),
         subtitle: Text(description),
-        trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+        trailing: const Icon(
+          Icons.arrow_forward_ios,
+          size: 16,
+        ),
         onTap: () {},
       ),
     );
   }
 }
 
-// SERVICES PAGE - DEMO ONLY
+// SERVICES PAGE
 class ServicesPage extends StatelessWidget {
   const ServicesPage({super.key});
 
@@ -920,14 +1026,18 @@ class ServicesPage extends StatelessWidget {
             child: ListTile(
               leading: Icon(service.$2, color: blue),
               title: Text(service.$1),
-              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Za a haɗa wannan sabis daga baya.'),
+              trailing: const Icon(
+                Icons.arrow_forward_ios,
+                size: 16,
+              ),
+              onTap: () =>
+                  ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'Za a haɗa wannan sabis daga baya.',
                   ),
-                );
-              },
+                ),
+              ),
             ),
           ),
       ],
@@ -975,7 +1085,9 @@ class ProfilePage extends StatelessWidget {
               const SizedBox(height: 6),
               Text(
                 user?.email ?? '',
-                style: const TextStyle(color: Colors.white70),
+                style: const TextStyle(
+                  color: Colors.white70,
+                ),
               ),
             ],
           ),
@@ -992,7 +1104,9 @@ class ProfilePage extends StatelessWidget {
           child: ListTile(
             leading: Icon(Icons.language),
             title: Text('Language'),
-            subtitle: Text('Hausa • English • More languages planned'),
+            subtitle: Text(
+              'Hausa • English • More languages planned',
+            ),
           ),
         ),
       ],
@@ -1037,7 +1151,9 @@ class Heading extends StatelessWidget {
                 ),
                 Text(
                   subtitle,
-                  style: const TextStyle(color: Colors.black54),
+                  style: const TextStyle(
+                    color: Colors.black54,
+                  ),
                 ),
               ],
             ),
